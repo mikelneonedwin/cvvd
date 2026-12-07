@@ -6,9 +6,9 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "node init && next dev --port 3000",
-    "build": "node init && next build",
-    "start": "node init && next start",
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start",
     "check-env": "node -r dotenv/config -e 'import(\"./src/env.ts\")'",
     "pdf": "node --import tsx ./scripts/generate-pdf.ts",
     "pdf:standalone": "node --import tsx ./scripts/generate-pdf-standalone.ts",
