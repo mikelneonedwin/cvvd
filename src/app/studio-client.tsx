@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, Loader2, Save } from 'lucide-react'
+import { Eye, FileUp, Loader2, Save } from 'lucide-react'
 import { CvvdLogo } from '../components/CvvdIcons'
 import { trpc, trpcClient, queryClient } from '../trpc/client'
+import { isHosted } from '../lib/runtime'
 import { useProfile } from '../context/ProfileContext'
 import { Sidebar } from '../components/Sidebar'
 import { PrintPreviewModal } from '../components/PrintPreviewModal'
@@ -16,6 +17,7 @@ import { StudioProjects } from '../components/studio/StudioProjects'
 import { StudioSkills } from '../components/studio/StudioSkills'
 import { StudioWork } from '../components/studio/StudioWork'
 import { StudioWriting } from '../components/studio/StudioWriting'
+import { RepoStarControl } from '../components/RepoStarControl'
 import { STUDIO_TABS, type StudioTab } from '../types/studioTabs'
 import type { UserProfile } from '../types/profile'
 
@@ -26,11 +28,14 @@ export function StudioClient({
   initialProfile: UserProfile
   initialTab?: StudioTab
 }) {
-  const { showToast, loadProfile } = useProfile()
+  const { profile, showToast, loadProfile } = useProfile()
   const [activeTab, setActiveTab] = useState<StudioTab>(initialTab)
   const [isSaving, setIsSaving] = useState(false)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [isImportingPdf, setIsImportingPdf] = useState(false)
+  const [importDismissed, setImportDismissed] = useState(false)
   const [form, setForm] = useState<UserProfile>(initialProfile)
+  const pdfInputRef = useRef<HTMLInputElement | null>(null)
   const formRef = useRef<UserProfile>(initialProfile)
   const seededRef = useRef(false)
 
@@ -41,15 +46,26 @@ export function StudioClient({
   const { data } = useQuery({
     ...trpc.profile.get.queryOptions(),
     initialData: { profile: initialProfile },
+    enabled: !isHosted,
   })
+
+  const { data: importAvailability } = useQuery({
+    ...trpc.profile.importAvailability.queryOptions(),
+    enabled: !isHosted,
+  })
+
+  const canImportPdf =
+    !isHosted && !importDismissed && Boolean(importAvailability?.canImportPdf)
 
   useEffect(() => {
     if (seededRef.current) return
     seededRef.current = true
+    if (isHosted) return
     loadProfile(initialProfile)
   }, [initialProfile, loadProfile])
 
   useEffect(() => {
+    if (isHosted) return
     if (data?.profile) {
       // oxlint-disable-next-line react/set-state-in-effect -- syncing fetched profile into local editable state
       setForm(data.profile)
@@ -57,20 +73,31 @@ export function StudioClient({
     }
   }, [data, loadProfile])
 
+  useEffect(() => {
+    if (!isHosted) return
+    // oxlint-disable-next-line react/set-state-in-effect -- on hosted mode localStorage is the source of truth
+    setForm(profile)
+  }, [profile])
+
   const handleAvatarSave = async (dataUrl: string) => {
     setUploadingAvatar(true)
     try {
-      const res = await trpcClient.profile.uploadAvatar.mutate({
-        mimeType: 'image/jpeg',
-        base64Data: dataUrl,
-      })
       const current = formRef.current
+      const nextAvatarUrl = isHosted
+        ? dataUrl
+        : (
+            await trpcClient.profile.uploadAvatar.mutate({
+              mimeType: 'image/jpeg',
+              base64Data: dataUrl,
+            })
+          ).avatarUrl
+
       if (current) {
         const updated = {
           ...current,
           basics: {
             ...current.basics,
-            avatarUrl: res.avatarUrl,
+            avatarUrl: nextAvatarUrl,
           },
         }
         setForm(updated)
@@ -85,6 +112,32 @@ export function StudioClient({
     }
   }
 
+  const handleImportPdf = async (file: File) => {
+    setIsImportingPdf(true)
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      let binary = ''
+      for (let i = 0; i < bytes.length; i += 1)
+        binary += String.fromCharCode(bytes[i]!)
+      const base64Data = btoa(binary)
+      const result = await trpcClient.profile.importFromPdf.mutate({
+        base64Data,
+      })
+      setForm(result.profile)
+      loadProfile(result.profile)
+      queryClient.setQueryData(trpc.profile.get.queryKey(), {
+        profile: result.profile,
+      })
+      setImportDismissed(true)
+      showToast('Profile imported from PDF')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to import PDF')
+    } finally {
+      setIsImportingPdf(false)
+      if (pdfInputRef.current) pdfInputRef.current.value = ''
+    }
+  }
+
   const handleSave = async () => {
     if (!form) return
     setIsSaving(true)
@@ -94,8 +147,10 @@ export function StudioClient({
     loadProfile(form)
 
     try {
-      await trpcClient.profile.update.mutate(form)
-      showToast('Changes saved')
+      if (!isHosted) {
+        await trpcClient.profile.update.mutate(form)
+      }
+      showToast(isHosted ? 'Saved to this browser' : 'Changes saved')
     } catch (err) {
       queryClient.setQueryData(trpc.profile.get.queryKey(), previous)
       if (previous && typeof previous === 'object' && 'profile' in previous) {
@@ -132,6 +187,35 @@ export function StudioClient({
             </div>
 
             <div className="flex items-center gap-2">
+              <RepoStarControl />
+              {!isHosted && canImportPdf && (
+                <>
+                  <input
+                    ref={pdfInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) void handleImportPdf(file)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => pdfInputRef.current?.click()}
+                    disabled={isImportingPdf}
+                    title="Import profile from Cvvd PDF"
+                    aria-label="Import profile from Cvvd PDF"
+                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--grey5)] border-[var(--secondaryBorderColor)] transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                  >
+                    {isImportingPdf ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <FileUp className="w-4 h-4" />
+                    )}
+                  </button>
+                </>
+              )}
               <Link
                 href="/preview"
                 title="Preview profile"

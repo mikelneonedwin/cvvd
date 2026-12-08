@@ -15,6 +15,7 @@ import { SidebarToggleIcon } from './ReadCvIcons'
 import { useProfile } from '../context/ProfileContext'
 import { useTheme } from '../context/ThemeContext'
 import { STUDIO_TABS, type StudioTab } from '../types/studioTabs'
+import { isHosted } from '../lib/runtime'
 
 interface SidebarProps {
   activeTab?: StudioTab
@@ -117,7 +118,7 @@ export function Sidebar({ activeTab, onSelectTab }: SidebarProps) {
                   return (
                     <Link
                       key={id}
-                      href={`/?tab=${id}`}
+                      href={`/studio?tab=${id}`}
                       onClick={() => setIsOpenMobile(false)}
                       className={className}
                     >
@@ -245,7 +246,11 @@ export function Sidebar({ activeTab, onSelectTab }: SidebarProps) {
               <div className="flex items-center gap-2.5">
                 <Download className="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
                 <span className="font-medium">
-                  {isGeneratingPdf ? 'Generating PDF...' : 'Generate PDF'}
+                  {isGeneratingPdf
+                    ? 'Generating PDF...'
+                    : isHosted
+                      ? 'Print'
+                      : 'Generate PDF'}
                 </span>
               </div>
             </button>

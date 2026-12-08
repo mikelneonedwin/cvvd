@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from 'react'
 import { trpcClient } from '../trpc/client'
+import { isHosted } from '../lib/runtime'
+import { normalizeProfile } from '../lib/profileNormalize'
 import type {
   EducationItem,
   LayoutPreset,
@@ -60,14 +62,33 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const [isPreviewingPrint, setIsPreviewingPrint] = useState(false)
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [storageHydrated, setStorageHydrated] = useState(!isHosted)
 
   useEffect(() => {
+    if (!isHosted) return
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown
+        // oxlint-disable-next-line react/set-state-in-effect -- hydrate hosted profile from localStorage
+        setProfile(normalizeProfile(parsed))
+      }
+    } catch {
+      // Ignore storage read errors
+    } finally {
+      // oxlint-disable-next-line react/set-state-in-effect -- mark hydration complete after localStorage read
+      setStorageHydrated(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!storageHydrated) return
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(profile))
     } catch {
       // Ignore storage write errors
     }
-  }, [profile])
+  }, [profile, storageHydrated])
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg)
@@ -248,6 +269,11 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [profile.printSettings?.printTheme])
 
   const generatePdf = useCallback(async () => {
+    if (isHosted) {
+      triggerPrint()
+      return
+    }
+
     setIsGeneratingPdf(true)
     try {
       await trpcClient.profile.update.mutate(profile)
@@ -278,7 +304,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsGeneratingPdf(false)
     }
-  }, [profile, showToast])
+  }, [profile, showToast, triggerPrint])
 
   return (
     <ProfileContext.Provider

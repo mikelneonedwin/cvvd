@@ -1,6 +1,8 @@
 import type { Browser } from 'playwright'
 import { env } from '../../../env'
 import { launchConfiguredBrowser } from '../../../lib/pdfBrowser'
+import { getProfile } from '../../../lib/profileStore'
+import { embedProfileInPdf } from '../../../lib/pdfProfile'
 
 const PDF_TIMEOUT_MS = 45_000
 const ASSET_WAIT_TIMEOUT_MS = 3_000
@@ -98,7 +100,13 @@ export async function GET(request: Request) {
         margin: { top: '0', right: '0', bottom: '0', left: '0' },
       })
 
-      return new Response(new Uint8Array(pdf), {
+      const profile = await getProfile()
+      const pdfWithProfile = await embedProfileInPdf(
+        new Uint8Array(pdf),
+        profile,
+      )
+
+      return new Response(new Uint8Array(pdfWithProfile), {
         status: 200,
         headers: {
           'Content-Type': 'application/pdf',

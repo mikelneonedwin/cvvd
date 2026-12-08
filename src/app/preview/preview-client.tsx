@@ -8,8 +8,10 @@ import { CvvdLogo } from '../../components/CvvdIcons'
 import { CVProfile } from '../../components/CVProfile'
 import { PrintPreviewModal } from '../../components/PrintPreviewModal'
 import { Sidebar } from '../../components/Sidebar'
+import { RepoStarControl } from '../../components/RepoStarControl'
 import { useProfile } from '../../context/ProfileContext'
 import { trpc } from '../../trpc/client'
+import { isHosted } from '../../lib/runtime'
 import type { UserProfile } from '../../types/profile'
 
 export function PreviewClient({
@@ -23,15 +25,18 @@ export function PreviewClient({
   const { data } = useQuery({
     ...trpc.profile.get.queryOptions(),
     initialData: { profile: initialProfile },
+    enabled: !isHosted,
   })
 
   useEffect(() => {
     if (seededRef.current) return
     seededRef.current = true
+    if (isHosted) return
     loadProfile(initialProfile)
   }, [initialProfile, loadProfile])
 
   useEffect(() => {
+    if (isHosted) return
     if (data?.profile) {
       loadProfile(data.profile)
     }
@@ -54,15 +59,18 @@ export function PreviewClient({
               </span>
             </div>
 
-            <Link
-              href="/"
-              title="Back to editor"
-              aria-label="Back to editor"
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--grey5)] border-[var(--secondaryBorderColor)] transition-all active:scale-95 cursor-pointer text-xs font-mono"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>Edit</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <RepoStarControl />
+              <Link
+                href="/studio"
+                title="Back to editor"
+                aria-label="Back to editor"
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--grey5)] border-[var(--secondaryBorderColor)] transition-all active:scale-95 cursor-pointer text-xs font-mono"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </Link>
+            </div>
           </div>
         </header>
 

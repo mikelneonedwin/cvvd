@@ -7,6 +7,7 @@ import { ThemeProvider } from '../context/ThemeContext'
 import { ProfileProvider } from '../context/ProfileContext'
 import { TopLoader } from '../components/TopLoader'
 import { Toast } from '../components/Toast'
+import { KeyboardShortcuts } from '../components/KeyboardShortcuts'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -18,6 +19,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           </Suspense>
           {children}
           <Toast />
+          <KeyboardShortcuts />
         </ProfileProvider>
       </ThemeProvider>
     </QueryClientProvider>

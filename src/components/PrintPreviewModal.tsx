@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Printer, X, SlidersHorizontal, Sun, Moon } from 'lucide-react'
 import { useProfile } from '../context/ProfileContext'
+import { isHosted } from '../lib/runtime'
 import { formatLinkDisplay } from '../lib/formatLink'
 import type { LayoutPreset } from '../types/profile'
 
@@ -1099,15 +1100,17 @@ export function PrintPreviewModal() {
               Cancel
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                triggerPrint()
-              }}
-              className="px-3.5 py-2 rounded-lg text-[13px] text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--transparentBorder)] transition-colors cursor-pointer"
-            >
-              Browser print
-            </button>
+            {!isHosted && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerPrint()
+                }}
+                className="px-3.5 py-2 rounded-lg text-[13px] text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--transparentBorder)] transition-colors cursor-pointer"
+              >
+                Browser print
+              </button>
+            )}
 
             <button
               type="button"
@@ -1116,7 +1119,13 @@ export function PrintPreviewModal() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium text-white bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-100 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
             >
               <Printer className="w-4 h-4" />
-              <span>{isGeneratingPdf ? 'Generating...' : 'Generate PDF'}</span>
+              <span>
+                {isGeneratingPdf
+                  ? 'Generating...'
+                  : isHosted
+                    ? 'Print'
+                    : 'Generate PDF'}
+              </span>
             </button>
           </div>
         </div>
