@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from 'react'
 import { trpcClient } from '../trpc/client'
+import { isHosted } from '../lib/runtime'
+import { normalizeProfile } from '../lib/profileNormalize'
 import type {
   EducationItem,
   LayoutPreset,
@@ -24,7 +26,6 @@ import type {
 import { initialProfile } from '../data/initialProfile'
 
 const STORAGE_KEY = 'cvvd_profile_v2'
-const LEGACY_STORAGE_KEY = 'readcv_profile_v2'
 export const PREFERRED_LAYOUT_STORAGE_KEY = 'cvvd_preferred_layout'
 
 interface ProfileContextValue {
@@ -55,70 +56,39 @@ interface ProfileContextValue {
 const ProfileContext = createContext<ProfileContextValue | undefined>(undefined)
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<UserProfile>(() => {
-    let savedLayout: LayoutPreset | undefined
-    try {
-      if (typeof window !== 'undefined') {
-        const directLayout = localStorage.getItem(
-          PREFERRED_LAYOUT_STORAGE_KEY,
-        ) as LayoutPreset | null
-        if (
-          directLayout &&
-          (directLayout === 'editorial' ||
-            directLayout === 'single-column' ||
-            directLayout === 'balanced')
-        ) {
-          savedLayout = directLayout
-        }
-
-        const saved =
-          localStorage.getItem(STORAGE_KEY) ||
-          localStorage.getItem(LEGACY_STORAGE_KEY)
-        if (saved) {
-          const parsed = JSON.parse(saved)
-          if (parsed.basics && parsed.experience) {
-            return {
-              ...initialProfile,
-              ...parsed,
-              sectionVisibility: {
-                ...initialProfile.sectionVisibility,
-                ...(parsed.sectionVisibility || {}),
-              },
-              printSettings: {
-                ...initialProfile.printSettings,
-                ...(parsed.printSettings || {}),
-                ...(savedLayout ? { layoutPreset: savedLayout } : {}),
-              },
-            }
-          }
-        }
-      }
-    } catch {
-      // Fallback to initialProfile if parse fails
-    }
-    return savedLayout
-      ? {
-          ...initialProfile,
-          printSettings: {
-            ...initialProfile.printSettings,
-            layoutPreset: savedLayout,
-          },
-        }
-      : initialProfile
-  })
+  const [profile, setProfile] = useState<UserProfile>(initialProfile)
 
   const [isEditing, setIsEditing] = useState(false)
   const [isPreviewingPrint, setIsPreviewingPrint] = useState(false)
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [storageHydrated, setStorageHydrated] = useState(!isHosted)
 
   useEffect(() => {
+    if (!isHosted) return
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown
+        // oxlint-disable-next-line react/set-state-in-effect -- hydrate hosted profile from localStorage
+        setProfile(normalizeProfile(parsed))
+      }
+    } catch {
+      // Ignore storage read errors
+    } finally {
+      // oxlint-disable-next-line react/set-state-in-effect -- mark hydration complete after localStorage read
+      setStorageHydrated(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!storageHydrated) return
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(profile))
     } catch {
       // Ignore storage write errors
     }
-  }, [profile])
+  }, [profile, storageHydrated])
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg)
@@ -299,6 +269,11 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [profile.printSettings?.printTheme])
 
   const generatePdf = useCallback(async () => {
+    if (isHosted) {
+      triggerPrint()
+      return
+    }
+
     setIsGeneratingPdf(true)
     try {
       await trpcClient.profile.update.mutate(profile)
@@ -329,7 +304,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsGeneratingPdf(false)
     }
-  }, [profile, showToast])
+  }, [profile, showToast, triggerPrint])
 
   return (
     <ProfileContext.Provider
