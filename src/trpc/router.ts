@@ -3,7 +3,11 @@ import { publicProcedure, router } from './init'
 import { userProfileSchema } from '../lib/profileSchema'
 import { getProfile, isProfileEmpty, saveProfile } from '../lib/profileStore'
 import { extractProfileFromPdf } from '../lib/pdfProfile'
-import { getRepoStatus, setRepoStarred } from '../lib/githubRepo'
+import {
+  ensureMitLicense,
+  getRepoStatus,
+  setRepoStarred,
+} from '../lib/githubRepo'
 
 export const appRouter = router({
   profile: router({
@@ -79,6 +83,10 @@ export const appRouter = router({
   repo: router({
     status: publicProcedure.query(async () => {
       return getRepoStatus()
+    }),
+    ensureLicense: publicProcedure.mutation(async () => {
+      await ensureMitLicense()
+      return { ok: true }
     }),
     setStarred: publicProcedure
       .input(z.object({ starred: z.boolean() }))

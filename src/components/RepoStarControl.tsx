@@ -69,11 +69,24 @@ export function RepoStarControl() {
   })
 
   const status = isHosted ? hostedStatus : localQuery.data
-  const starsLabel = status ? String(status.stars) : '-'
+  const ghAvailable = !isHosted && localQuery.data?.ghAvailable === true
+  const starsLabel = isHosted
+    ? status
+      ? String(status.stars)
+      : '-'
+    : ghAvailable && status
+      ? String(status.stars)
+      : '-'
   const starred = isHosted ? true : Boolean(status?.starred)
 
   const handleStarClick = () => {
     if (isHosted) {
+      window.open(REPO_URL, '_blank', 'noopener,noreferrer')
+      return
+    }
+
+    if (localQuery.data?.ghAvailable === false) {
+      void trpcClient.repo.ensureLicense.mutate().catch(() => undefined)
       window.open(REPO_URL, '_blank', 'noopener,noreferrer')
       return
     }
