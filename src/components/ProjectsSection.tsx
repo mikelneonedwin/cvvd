@@ -1,6 +1,5 @@
 import { useProfile } from '../context/ProfileContext'
 import { ArrowExternalIcon } from './ReadCvIcons'
-import { GitHubStarBadge } from './GitHubStarBadge'
 
 export function ProjectsSection() {
   const { profile } = useProfile()
@@ -42,10 +41,10 @@ export function ProjectsSection() {
                     )}
                     {project.company && (
                       <span className="font-normal text-[var(--grey2)]">
-                        <span className="text-[var(--grey3)]">at</span> {project.company}
+                        <span className="text-[var(--grey3)]">at</span>{' '}
+                        {project.company}
                       </span>
                     )}
-                    {project.link && <GitHubStarBadge url={project.link} />}
                     {project.tagline && (
                       <span className="text-[var(--grey3)] font-normal text-[13px] ml-0.5">
                         {project.tagline}
@@ -92,10 +91,10 @@ export function ProjectsSection() {
                   )}
                   {project.company && (
                     <span className="font-normal text-[var(--grey2)]">
-                      <span className="text-[var(--grey3)]">at</span> {project.company}
+                      <span className="text-[var(--grey3)]">at</span>{' '}
+                      {project.company}
                     </span>
                   )}
-                  {project.link && <GitHubStarBadge url={project.link} />}
                   {project.tagline && (
                     <span className="text-[var(--grey3)] text-[13px] ml-0.5">
                       {project.tagline}

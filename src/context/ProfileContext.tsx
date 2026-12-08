@@ -24,7 +24,6 @@ import type {
 import { initialProfile } from '../data/initialProfile'
 
 const STORAGE_KEY = 'cvvd_profile_v2'
-const LEGACY_STORAGE_KEY = 'readcv_profile_v2'
 export const PREFERRED_LAYOUT_STORAGE_KEY = 'cvvd_preferred_layout'
 
 interface ProfileContextValue {
@@ -55,57 +54,7 @@ interface ProfileContextValue {
 const ProfileContext = createContext<ProfileContextValue | undefined>(undefined)
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<UserProfile>(() => {
-    let savedLayout: LayoutPreset | undefined
-    try {
-      if (typeof window !== 'undefined') {
-        const directLayout = localStorage.getItem(
-          PREFERRED_LAYOUT_STORAGE_KEY,
-        ) as LayoutPreset | null
-        if (
-          directLayout &&
-          (directLayout === 'editorial' ||
-            directLayout === 'single-column' ||
-            directLayout === 'balanced')
-        ) {
-          savedLayout = directLayout
-        }
-
-        const saved =
-          localStorage.getItem(STORAGE_KEY) ||
-          localStorage.getItem(LEGACY_STORAGE_KEY)
-        if (saved) {
-          const parsed = JSON.parse(saved)
-          if (parsed.basics && parsed.experience) {
-            return {
-              ...initialProfile,
-              ...parsed,
-              sectionVisibility: {
-                ...initialProfile.sectionVisibility,
-                ...(parsed.sectionVisibility || {}),
-              },
-              printSettings: {
-                ...initialProfile.printSettings,
-                ...(parsed.printSettings || {}),
-                ...(savedLayout ? { layoutPreset: savedLayout } : {}),
-              },
-            }
-          }
-        }
-      }
-    } catch {
-      // Fallback to initialProfile if parse fails
-    }
-    return savedLayout
-      ? {
-          ...initialProfile,
-          printSettings: {
-            ...initialProfile.printSettings,
-            layoutPreset: savedLayout,
-          },
-        }
-      : initialProfile
-  })
+  const [profile, setProfile] = useState<UserProfile>(initialProfile)
 
   const [isEditing, setIsEditing] = useState(false)
   const [isPreviewingPrint, setIsPreviewingPrint] = useState(false)

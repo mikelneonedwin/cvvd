@@ -1,14 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2, Save } from 'lucide-react'
+import { Eye, Loader2, Save } from 'lucide-react'
 import { CvvdLogo } from '../components/CvvdIcons'
 import { trpc, trpcClient, queryClient } from '../trpc/client'
 import { useProfile } from '../context/ProfileContext'
 import { Sidebar } from '../components/Sidebar'
 import { PrintPreviewModal } from '../components/PrintPreviewModal'
-import { CVProfile } from '../components/CVProfile'
 import { StudioBasics } from '../components/studio/StudioBasics'
 import { StudioEducation } from '../components/studio/StudioEducation'
 import { StudioLayout } from '../components/studio/StudioLayout'
@@ -21,12 +21,13 @@ import type { UserProfile } from '../types/profile'
 
 export function StudioClient({
   initialProfile,
+  initialTab = 'basics',
 }: {
   initialProfile: UserProfile
+  initialTab?: StudioTab
 }) {
   const { showToast, loadProfile } = useProfile()
-  const [activeTab, setActiveTab] = useState<StudioTab>('basics')
-  const [isPreviewMode, setIsPreviewMode] = useState(false)
+  const [activeTab, setActiveTab] = useState<StudioTab>(initialTab)
   const [isSaving, setIsSaving] = useState(false)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [form, setForm] = useState<UserProfile>(initialProfile)
@@ -114,9 +115,7 @@ export function StudioClient({
         activeTab={activeTab}
         onSelectTab={(tab) => {
           setActiveTab(tab)
-          if (isPreviewMode) setIsPreviewMode(false)
         }}
-        isPreviewMode={isPreviewMode}
       />
 
       <div className="lg:pl-[240px]">
@@ -133,24 +132,14 @@ export function StudioClient({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsPreviewMode((prev) => !prev)}
-                aria-pressed={isPreviewMode}
-                title={isPreviewMode ? 'Exit preview' : 'Preview profile'}
-                aria-label={isPreviewMode ? 'Exit preview' : 'Preview profile'}
-                className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border transition-all active:scale-95 cursor-pointer ${
-                  isPreviewMode
-                    ? 'bg-[var(--grey1)] text-[var(--backgroundColor)] border-[var(--grey1)] shadow-2xs'
-                    : 'text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--grey5)] border-[var(--secondaryBorderColor)]'
-                }`}
+              <Link
+                href="/preview"
+                title="Preview profile"
+                aria-label="Preview profile"
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--grey5)] border-[var(--secondaryBorderColor)] transition-all active:scale-95 cursor-pointer"
               >
-                {isPreviewMode ? (
-                  <span className="text-xs font-mono">Edit</span>
-                ) : (
-                  <span className="text-xs font-mono">View</span>
-                )}
-              </button>
+                <Eye className="w-4 h-4" />
+              </Link>
 
               <button
                 type="button"
@@ -169,110 +158,102 @@ export function StudioClient({
             </div>
           </div>
 
-          {!isPreviewMode && (
-            <div
-              role="tablist"
-              aria-label="Profile Studio Sections"
-              className="max-w-5xl mx-auto px-4 sm:px-6 flex overflow-x-auto no-scrollbar"
-            >
-              {STUDIO_TABS.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  role="tab"
-                  aria-selected={activeTab === id}
-                  type="button"
-                  onClick={() => setActiveTab(id)}
-                  className={`flex items-center gap-2 px-4 py-3 min-h-[44px] text-xs font-medium whitespace-nowrap border-b-2 transition-colors shrink-0 ${
-                    activeTab === id
-                      ? 'border-[var(--grey1)] text-[var(--grey1)]'
-                      : 'border-transparent text-[var(--grey3)] hover:text-[var(--grey2)]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <div
+            role="tablist"
+            aria-label="Profile Studio Sections"
+            className="max-w-5xl mx-auto px-4 sm:px-6 flex overflow-x-auto no-scrollbar"
+          >
+            {STUDIO_TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={activeTab === id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`flex items-center gap-2 px-4 py-3 min-h-[44px] text-xs font-medium whitespace-nowrap border-b-2 transition-colors shrink-0 ${
+                  activeTab === id
+                    ? 'border-[var(--grey1)] text-[var(--grey1)]'
+                    : 'border-transparent text-[var(--grey3)] hover:text-[var(--grey2)]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </header>
 
-        {isPreviewMode ? (
-          <div className="w-full animate-fadeIn py-6 sm:py-10">
-            <CVProfile />
-          </div>
-        ) : (
-          <main
-            role="tabpanel"
-            aria-label={STUDIO_TABS.find((t) => t.id === activeTab)?.label}
-            className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12"
-          >
-            {activeTab === 'basics' && (
-              <StudioBasics
-                form={form}
-                setForm={(newForm) => {
-                  setForm(newForm)
-                  loadProfile(newForm)
-                }}
-                uploadingAvatar={uploadingAvatar}
-                onAvatarSave={handleAvatarSave}
-              />
-            )}
-            {activeTab === 'experience' && (
-              <StudioWork
-                form={form}
-                setForm={(newForm) => {
-                  setForm(newForm)
-                  loadProfile(newForm)
-                }}
-              />
-            )}
-            {activeTab === 'projects' && (
-              <StudioProjects
-                form={form}
-                setForm={(newForm) => {
-                  setForm(newForm)
-                  loadProfile(newForm)
-                }}
-              />
-            )}
-            {activeTab === 'writing' && (
-              <StudioWriting
-                form={form}
-                setForm={(newForm) => {
-                  setForm(newForm)
-                  loadProfile(newForm)
-                }}
-              />
-            )}
-            {activeTab === 'education' && (
-              <StudioEducation
-                form={form}
-                setForm={(newForm) => {
-                  setForm(newForm)
-                  loadProfile(newForm)
-                }}
-              />
-            )}
-            {activeTab === 'skills' && (
-              <StudioSkills
-                form={form}
-                setForm={(newForm) => {
-                  setForm(newForm)
-                  loadProfile(newForm)
-                }}
-              />
-            )}
-            {activeTab === 'layout' && (
-              <StudioLayout
-                form={form}
-                setForm={(newForm) => {
-                  setForm(newForm)
-                  loadProfile(newForm)
-                }}
-              />
-            )}
-          </main>
-        )}
+        <main
+          role="tabpanel"
+          aria-label={STUDIO_TABS.find((t) => t.id === activeTab)?.label}
+          className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12"
+        >
+          {activeTab === 'basics' && (
+            <StudioBasics
+              form={form}
+              setForm={(newForm) => {
+                setForm(newForm)
+                loadProfile(newForm)
+              }}
+              uploadingAvatar={uploadingAvatar}
+              onAvatarSave={handleAvatarSave}
+            />
+          )}
+          {activeTab === 'experience' && (
+            <StudioWork
+              form={form}
+              setForm={(newForm) => {
+                setForm(newForm)
+                loadProfile(newForm)
+              }}
+            />
+          )}
+          {activeTab === 'projects' && (
+            <StudioProjects
+              form={form}
+              setForm={(newForm) => {
+                setForm(newForm)
+                loadProfile(newForm)
+              }}
+            />
+          )}
+          {activeTab === 'writing' && (
+            <StudioWriting
+              form={form}
+              setForm={(newForm) => {
+                setForm(newForm)
+                loadProfile(newForm)
+              }}
+            />
+          )}
+          {activeTab === 'education' && (
+            <StudioEducation
+              form={form}
+              setForm={(newForm) => {
+                setForm(newForm)
+                loadProfile(newForm)
+              }}
+            />
+          )}
+          {activeTab === 'skills' && (
+            <StudioSkills
+              form={form}
+              setForm={(newForm) => {
+                setForm(newForm)
+                loadProfile(newForm)
+              }}
+            />
+          )}
+          {activeTab === 'layout' && (
+            <StudioLayout
+              form={form}
+              setForm={(newForm) => {
+                setForm(newForm)
+                loadProfile(newForm)
+              }}
+            />
+          )}
+        </main>
       </div>
 
       <PrintPreviewModal />

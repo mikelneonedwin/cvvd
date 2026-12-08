@@ -1,5 +1,15 @@
 import { useState } from 'react'
-import { Columns, Download, FileJson, Moon, Printer, Sun } from 'lucide-react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import {
+  Columns,
+  Download,
+  Eye,
+  FileJson,
+  Moon,
+  Printer,
+  Sun,
+} from 'lucide-react'
 import { CvvdLogo } from './CvvdIcons'
 import { SidebarToggleIcon } from './ReadCvIcons'
 import { useProfile } from '../context/ProfileContext'
@@ -9,14 +19,11 @@ import { STUDIO_TABS, type StudioTab } from '../types/studioTabs'
 interface SidebarProps {
   activeTab?: StudioTab
   onSelectTab?: (tab: StudioTab) => void
-  isPreviewMode?: boolean
 }
 
-export function Sidebar({
-  activeTab,
-  onSelectTab,
-  isPreviewMode = false,
-}: SidebarProps) {
+export function Sidebar({ activeTab, onSelectTab }: SidebarProps) {
+  const pathname = usePathname()
+  const isPreviewRoute = pathname === '/preview'
   const {
     profile,
     isPreviewingPrint,
@@ -90,7 +97,36 @@ export function Sidebar({
               aria-label="Studio Sections"
             >
               {STUDIO_TABS.map(({ id, label, icon: TabIcon }) => {
-                const isActive = activeTab === id
+                const isActive = !isPreviewRoute && activeTab === id
+                const className = `w-full flex items-center gap-3 px-2 py-1.5 rounded-lg text-xs transition-colors text-left cursor-pointer ${
+                  isActive
+                    ? 'bg-neutral-200/90 dark:bg-neutral-800 text-neutral-950 dark:text-white font-medium shadow-2xs'
+                    : 'text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--grey5)]'
+                }`
+                const icon = (
+                  <TabIcon
+                    className={`w-4 h-4 ${
+                      isActive
+                        ? 'text-neutral-950 dark:text-white'
+                        : 'text-[var(--grey3)]'
+                    }`}
+                  />
+                )
+
+                if (isPreviewRoute) {
+                  return (
+                    <Link
+                      key={id}
+                      href={`/?tab=${id}`}
+                      onClick={() => setIsOpenMobile(false)}
+                      className={className}
+                    >
+                      {icon}
+                      <span>{label}</span>
+                    </Link>
+                  )
+                }
+
                 return (
                   <button
                     key={id}
@@ -99,19 +135,9 @@ export function Sidebar({
                       onSelectTab?.(id)
                       setIsOpenMobile(false)
                     }}
-                    className={`w-full flex items-center gap-3 px-2 py-1.5 rounded-lg text-xs transition-colors text-left cursor-pointer ${
-                      isActive
-                        ? 'bg-neutral-200/90 dark:bg-neutral-800 text-neutral-950 dark:text-white font-medium shadow-2xs'
-                        : 'text-[var(--grey2)] hover:text-[var(--grey1)] hover:bg-[var(--grey5)]'
-                    }`}
+                    className={className}
                   >
-                    <TabIcon
-                      className={`w-4 h-4 ${
-                        isActive
-                          ? 'text-neutral-950 dark:text-white'
-                          : 'text-[var(--grey3)]'
-                      }`}
-                    />
+                    {icon}
                     <span>{label}</span>
                   </button>
                 )
@@ -126,7 +152,22 @@ export function Sidebar({
               CV Controls
             </div>
 
-            {isPreviewMode && (
+            <Link
+              href="/preview"
+              onClick={() => setIsOpenMobile(false)}
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors text-left cursor-pointer ${
+                isPreviewRoute
+                  ? 'bg-neutral-200/90 dark:bg-neutral-800 text-neutral-950 dark:text-white font-medium shadow-2xs'
+                  : 'text-neutral-800 dark:text-neutral-200 hover:text-neutral-950 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800/60'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Eye className="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
+                <span className="font-medium">Preview CV</span>
+              </div>
+            </Link>
+
+            {isPreviewRoute && (
               <div className="px-2 py-1.5 flex flex-col gap-2 text-left border-b border-[var(--secondaryBorderColor)] pb-3 mb-1">
                 <div className="flex items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400 uppercase tracking-wider font-semibold font-mono">
                   <Columns className="w-3.5 h-3.5" />
