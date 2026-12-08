@@ -36,5 +36,5 @@
     ".next-pdf-239357/types/**/*.ts",
     ".next-pdf-239357/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "**/*.test.ts"]
 }
