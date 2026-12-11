@@ -18,3 +18,5 @@ data/profile.yaml
 
 
 .env
+data/profile.*.yaml
+todo.md
